@@ -122,6 +122,10 @@ impl<'a> ShapedText<'a> {
                 })
                 .collect();
 
+            println!(
+                "TextItem {:?}",
+                group.iter().map(|x| (x.c, &x.font)).collect::<Vec<_>>()
+            );
             let item = TextItem { font, size: self.size, lang, fill, glyphs };
             let layer = frame.layer();
             let width = item.width();
@@ -359,7 +363,8 @@ pub fn shape<'a>(
     };
 
     if !text.is_empty() {
-        shape_segment(&mut ctx, 0, text, families(styles));
+        println!("families: {:?}", families(styles).collect::<Vec<_>>());
+        shape_segment(0, &mut ctx, 0, text, families(styles));
     }
 
     track_and_space(&mut ctx);
@@ -378,6 +383,7 @@ pub fn shape<'a>(
 
 /// Shape text with font fallback using the `families` iterator.
 fn shape_segment<'a>(
+    layer_count: usize,
     ctx: &mut ShapingContext,
     base: usize,
     text: &str,
@@ -391,11 +397,21 @@ fn shape_segment<'a>(
     // Find the next available family.
     let world = ctx.vt.world;
     let book = world.book();
+    for _ in 0..layer_count {
+        print!("+");
+    }
+    println!("ctx.used {:?}", ctx.used);
+    // println!("book {book:?}");
     let mut selection = families.find_map(|family| {
         book.select(family.as_str(), ctx.variant)
             .and_then(|id| world.font(id))
             .filter(|font| !ctx.used.contains(font))
     });
+
+    for _ in 0..layer_count {
+        print!("+");
+    }
+    println!("selection {selection:?}");
 
     // Do font fallback if the families are exhausted and fallback is enabled.
     if selection.is_none() && ctx.fallback {
@@ -434,6 +450,10 @@ fn shape_segment<'a>(
     // Collect the shaped glyphs, doing fallback and shaping parts again with
     // the next font if necessary.
     let mut i = 0;
+    for _ in 0..layer_count {
+        print!("+");
+    }
+    println!("enter loop {font:?}");
     while i < infos.len() {
         let info = &infos[i];
         let cluster = info.cluster as usize;
@@ -442,6 +462,10 @@ fn shape_segment<'a>(
             // Add the glyph to the shaped output.
             // TODO: Don't ignore y_advance.
             let (span, offset) = ctx.spans.span_at(ctx.base + cluster);
+            for _ in 0..layer_count {
+                print!("+");
+            }
+            println!("{} {:?}", text[cluster..].chars().next().unwrap(), font);
             ctx.glyphs.push(ShapedGlyph {
                 font: font.clone(),
                 glyph_id: info.glyph_id as u16,
@@ -499,11 +523,21 @@ fn shape_segment<'a>(
             }
 
             // Recursively shape the tofu sequence with the next family.
-            shape_segment(ctx, base + range.start, &text[range], families.clone());
+            shape_segment(
+                layer_count + 1,
+                ctx,
+                base + range.start,
+                &text[range],
+                families.clone(),
+            );
         }
 
         i += 1;
     }
+    for _ in 0..layer_count {
+        print!("+");
+    }
+    println!("exit loop {font:?}");
 
     ctx.used.pop();
 }
@@ -514,6 +548,7 @@ fn shape_tofus(ctx: &mut ShapingContext, base: usize, text: &str, font: Font) {
     for (cluster, c) in text.char_indices() {
         let cluster = base + cluster;
         let (span, offset) = ctx.spans.span_at(ctx.base + cluster);
+        println!("shape_tofus {c} {font:?}");
         ctx.glyphs.push(ShapedGlyph {
             font: font.clone(),
             glyph_id: 0,
@@ -594,6 +629,10 @@ pub fn families(styles: StyleChain) -> impl Iterator<Item = FontFamily> + Clone 
     ];
 
     let tail = if TextElem::fallback_in(styles) { FALLBACKS } else { &[] };
+
+    println!("styles {styles:?}");
+
+    println!("font_in {:?}", TextElem::font_in(styles));
     TextElem::font_in(styles)
         .into_iter()
         .chain(tail.iter().copied().map(FontFamily::new))

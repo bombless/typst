@@ -215,6 +215,7 @@ impl GlyphFragment {
     }
 
     pub fn to_frame(&self) -> Frame {
+        println!("TextItem {}", self.c);
         let item = TextItem {
             font: self.font.clone(),
             size: self.font_size,

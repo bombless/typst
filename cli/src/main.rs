@@ -434,6 +434,7 @@ impl SystemWorld {
         searcher.add_embedded();
 
         for path in font_paths {
+            println!("search font path {path:?}");
             searcher.search_dir(path)
         }
 

@@ -16,6 +16,12 @@ pub struct FontBook {
     infos: Vec<FontInfo>,
 }
 
+impl std::fmt::Debug for FontBook {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{:?}", self.families.keys())
+    }
+}
+
 impl FontBook {
     /// Create a new, empty font book.
     pub fn new() -> Self {
